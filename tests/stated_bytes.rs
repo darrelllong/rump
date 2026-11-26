@@ -184,7 +184,7 @@ fn refusals_come_before_requests() {
     assert_eq!(peak, 4 * 40, "the query's scratch");
 }
 
-/// Two matrices of the reviewer's: two hundred rows of three entries over
+/// Two sparse matrices: two hundred rows of three entries over
 /// three hundred columns, every column held by two rows, at a cap of
 /// two, where the merge's lists were made before they were admitted; and
 /// a chain of a thousand and twenty-four rows at a cap of one, where the

@@ -6,19 +6,12 @@ the reference as the source doc-comments state it. Schoolbook operations
 (grade-school add/subtract, trial division, linear scans) carry no
 citation and are not listed; see the note below on the one cited exception.
 
-Verified against the source 2026-08-14. Rows added 2026-08-15 — the GF(2^m)
-trace/quadratic/irreducibility/reduction/exponentiation rows, the randomness
-rows, and the Montgomery-squaring / Barrett-exponentiation / extended-Euclid
-/ modular-inverse rows found by auditing every doc-comment citation against
-this table — are transcribed from the implementing doc-comments; their
-physical-source verification is tracked on HANDOFF.md's citation-check
-list where it is still owed. Rows verified 2026-08-14 may carry fuller
-bibliographic detail (editions, page ranges, expanded titles) than the
-terse in-code citation; that detail came from the verification pass, not
-from the code. The convention throughout the crate:
-name the algorithm, name its author, name the venue and year, and give the
-section, algorithm number, or figure where the primary source is precise
-about it. The inclusion criterion for classical results with no
+Some detailed attributions are transcribed from implementation comments
+and have not been checked against the primary source; those qualifications
+are retained in the relevant rows. References identify the author, venue,
+year and, where available, section or algorithm number.
+
+The inclusion criterion for classical results with no
 bibliography: an eponymous algorithm the code implements (Horner) or an
 eponymous theorem doing quantitative, load-bearing work (Lamé sizing a
 buffer, Mertens bounding a tuning judgement) gets a row; terminology,
@@ -36,7 +29,7 @@ Algorithm M.
 |---|---|---|
 | Schoolbook multiplication | `mul_schoolbook_ref` | Knuth, *TAOCP* vol. 2, §4.3.1, Algorithm M. |
 | Single-limb division and radix accumulation | `div_rem_u64` / `rem_u64` (via `div_rem_limb`), the classical radix parse, the render base case in `to_digits_dc`, and `bigint_div_exact` (the Toom interpolation's exact division) | Horner's rule (classical), in base 2⁶⁴. |
-| Division by an invariant divisor | `WordReciprocal` (`src/bigint/reciprocal.rs`); the two-word-by-one-word kernel is `WordReciprocal::div2by1`, and the reciprocal itself is built in `WordReciprocal::new` | Möller & Granlund, *Improved Division by Invariant Integers*, IEEE Transactions on Computers 60(2) (2011), 165–175 — Algorithm 4 (`div2by1`) over the reciprocal of Algorithm 2. Descends from Granlund & Montgomery, *Division by Invariant Integers using Multiplication*, PLDI 1994, 61–72. Transcribed; the algorithm and figure numbers are on the HANDOFF check list. |
+| Division by an invariant divisor | `WordReciprocal` (`src/bigint/reciprocal.rs`); the two-word-by-one-word kernel is `WordReciprocal::div2by1`, and the reciprocal itself is built in `WordReciprocal::new` | Möller & Granlund, *Improved Division by Invariant Integers*, IEEE Transactions on Computers 60(2) (2011), 165–175 — Algorithm 4 (`div2by1`) over the reciprocal of Algorithm 2. Descends from Granlund & Montgomery, *Division by Invariant Integers using Multiplication*, PLDI 1994, 61–72. Algorithm and figure numbers have not been checked against the paper. |
 | Long division, base 2⁶⁴ | `div_rem` (Knuth's Algorithm D) | Knuth, *The Art of Computer Programming*, vol. 2 (*Seminumerical Algorithms*), §4.3.1, Algorithm D; the q̂ ≤ q + 1 estimate bound is §4.3.1, exercise 20. Add-back and borrow mechanics after Warren, *Hacker's Delight*, 2nd ed., §9-2 (`divmnu`). |
 | Karatsuba multiplication | `mul_karatsuba_ref` (dispatched from `mul`) | Karatsuba & Ofman, *Multiplication of Multidigit Numbers on Automata*, Soviet Physics–Doklady 7 (1963); Knuth, *TAOCP* vol. 2, §4.3.3. |
 | Integer squaring (schoolbook) | `sqr_schoolbook_ref` (behind `square`) | *Handbook of Applied Cryptography*, Algorithm 14.16 (cross terms once, then double, then the diagonal). |
@@ -69,7 +62,7 @@ Algorithm M.
 |---|---|---|
 | Montgomery multiplication | `MontgomeryContext`, `mul_mont` | Montgomery, *Modular Multiplication Without Trial Division*, Math. Comp. 44 (1985), 519–521. Separated-operand-scanning shape from Koç, Acar & Kaliski, *Analyzing and Comparing Montgomery Multiplication Algorithms*, IEEE Micro 16(3) (1996), 26–33. |
 | Montgomery squaring | `mont_sqr` (behind `square_mont`) | *Handbook of Applied Cryptography*, Algorithm 14.16 (cross terms once, then double, then the diagonal). |
-| Word-level Montgomery constant `n₀′` | `montgomery_n0_inv` | Dussé & Kaliski, *A Cryptographic Library for the Motorola DSP56000*, EUROCRYPT '90 — the word-level variant of Montgomery reduction; the "where it was introduced" attribution is on the HANDOFF check list. |
+| Word-level Montgomery constant `n₀′` | `montgomery_n0_inv` | Dussé & Kaliski, *A Cryptographic Library for the Motorola DSP56000*, EUROCRYPT '90 — the word-level variant of Montgomery reduction; the priority attribution has not been checked against the paper. |
 | Low half-product | `mul_low_ref` (behind `BarrettContext::reduce`) | *Handbook of Applied Cryptography*, Note 14.45(ii): Barrett's second multiplication needs only the low `k+1` limbs, and forming only those is exact. |
 | Barrett reduction | `BarrettContext`, `reduce` | Barrett, CRYPTO '86; *Handbook of Applied Cryptography*, Algorithm 14.42, correction bound Note 14.44 (half-product refinement Note 14.45(ii) and (iii), also Brent and Zimmermann, *MCA*, §2.4). |
 | Barrett exponentiation | `BarrettContext::mod_pow` | left-to-right binary exponentiation, Knuth, *TAOCP* vol. 2, §4.6.3. |
@@ -156,7 +149,7 @@ Algorithm M.
 |---|---|---|
 | LLL reduction (integral) | `lll_reduce`, `lll_reduce_delta`, `lll_reduce_form` (the same algorithm under an integral quadratic form) | Lenstra, Lenstra & Lovász, *Factoring polynomials with rational coefficients*, Math. Ann. 261 (1982), 515–534; integral form Cohen, *A Course in Computational Algebraic Number Theory*, Algorithm 2.6.3; reduction under the `L²`-integral form of a polynomial's coefficients after Herrmann, May & Ritzenhofen, *Polynomial selection using lattices*, Factoring 2009 workshop (Bochum), slides. |
 | Short and closest vectors under an integral form | `short_vectors_form`, `closest_vectors_form` | Fincke & Pohst, *Improved methods for calculating vectors of short length in a lattice, including a complexity analysis*, Math. Comp. 44 (1985), 463–471; Schnorr & Euchner, *Lattice basis reduction: improved practical algorithms and solving subset sum problems*, Math. Programming 66 (1994), 181–199 (the enumeration with the zig-zag order). Exact Gram–Schmidt by fraction-free (Bareiss) elimination — Bareiss, *Sylvester's identity and multistep integer-preserving Gaussian elimination*, Math. Comp. 22 (1968), 565–578 — with pruning on outward-rounded enclosures of its rationals, so no vector within the bound is lost to rounding; every returned norm is recomputed exactly. |
-| Two-dimensional reduction under a diagonal form | `gauss_reduce_weighted` | Lagrange (1773) and Gauss, *Disquisitiones Arithmeticae* (1801), art. 171 — the two-dimensional case, which solves the shortest-vector problem exactly rather than approximately; the modern analysis is Vallée, *Gauss' algorithm revisited*, J. Algorithms 12 (1991), 556–572. Transcribed; the article and page references are on the HANDOFF check list. |
+| Two-dimensional reduction under a diagonal form | `gauss_reduce_weighted` | Lagrange (1773) and Gauss, *Disquisitiones Arithmeticae* (1801), art. 171 — the two-dimensional case, which solves the shortest-vector problem exactly rather than approximately; the modern analysis is Vallée, *Gauss' algorithm revisited*, J. Algorithms 12 (1991), 556–572. Article and page references have not been checked against the primary sources. |
 
 ## GF(2^m) binary fields (`src/gf2m.rs`)
 
@@ -170,9 +163,9 @@ Algorithm M.
 | Trace | `Gf2m::trace` | IEEE Std 1363-2000, Annex A.4.5 ("Trace"). |
 | Half-trace (odd degree) | `Gf2m::half_trace` | the classical telescoping identity HT(c)² + HT(c) = c + Tr(c), derived in full in the doc-comment; no external source is claimed. |
 | Quadratic solver | `Gf2m::solve_quadratic` | IEEE Std 1363-2000, Annex A.4.7 for the even-degree construction; odd degrees route through the half-trace. |
-| Irreducibility (Rabin's test) | `Gf2m::is_irreducible` | Rabin, *Probabilistic algorithms in finite fields*, 1980, in its deterministic GF(2) form (venue on the HANDOFF check list). |
+| Irreducibility (Rabin's test) | `Gf2m::is_irreducible` | Rabin, *Probabilistic algorithms in finite fields*, 1980, in its deterministic GF(2) form (venue unverified). |
 | Curve-degree facts (163/233/283/409/571 all odd, and the test moduli) | `Gf2m::half_trace` doc, test moduli | FIPS 186-4 (the binary-curve degrees; named as context, not as an algorithm source). |
-| Exponentiation | `Gf2m::pow` | left-to-right binary square-and-multiply, Knuth, *TAOCP* vol. 2, §4.6.3 — the section already verified for the same method at `MontgomeryContext::pow`; its application *here* was added 2026-08-15 and is on the HANDOFF check list. |
+| Exponentiation | `Gf2m::pow` | left-to-right binary square-and-multiply, Knuth, *TAOCP* vol. 2, §4.6.3; the application to `Gf2m::pow` has not been checked against the text. |
 
 ## Randomness (`src/random.rs`)
 
@@ -181,7 +174,7 @@ Algorithm M.
 | splitmix64 (test/dev RNG) | `SplitMix64` in the `random`, `number_theory`, `poly`, and `gf2m` test modules, `tests/bigint_division.rs`, `tests/bigint_montgomery.rs`, and `src/bin/bench_bigint.rs` | Steele, Lea & Flood, *Fast Splittable Pseudorandom Number Generators*, OOPSLA 2014. Not a CSPRNG; used only for deterministic test and harness draws. |
 | Probable-prime generation | `random_probable_prime` | *Handbook of Applied Cryptography*, Algorithm 4.44 shape (draw, screen, Miller–Rabin). |
 | Rejection-sampling range reduction | `random_below` | Knuth, *TAOCP* vol. 2, §3.4.1 (the unbiased range reduction discussed there). |
-| Stall-guard prime-density bound | `random_probable_prime` guard | Rosser & Schoenfeld, *Approximate formulas for some functions of prime numbers*, Illinois J. Math. 6 (1962). The inequality `π(2x) − π(x) > (3/5)·x/ln x` is verified numerically to 10⁷; the corollary label and threshold are **unchecked against the paper** (HANDOFF check list). |
+| Stall-guard prime-density bound | `random_probable_prime` guard | Rosser & Schoenfeld, *Approximate formulas for some functions of prime numbers*, Illinois J. Math. 6 (1962). The inequality `π(2x) − π(x) > (3/5)·x/ln x` is verified numerically to 10⁷; the corollary label and threshold are **unchecked against the paper**. |
 
 ## Test oracles and vectors
 
@@ -202,7 +195,7 @@ algorithms the library implements.
 
 ---
 
-## Notes on two verified-against-error citations
+## Bibliographic details
 
 - **Cipolla 1903** — the page range is `153–163`; a widely-copied secondary
   reference (e.g. an IACR ePrint) gives `154–163`. The `153–163` here matches
@@ -210,10 +203,3 @@ algorithms the library implements.
 - **Mihăilescu's theorem** (Catalan's conjecture), cited in `is_perfect_power`
   test commentary: Mihăilescu, *Primary cyclotomic units and a proof of
   Catalan's conjecture*, J. reine angew. Math. 572 (2004), 167–195.
-
-## Provenance, not citation
-
-`scrub.rs` is verbatim from the parent crate's audited helper
-(cryptography-rs, `src/ct.rs`), and the crate as a whole was extracted from
-darrelllong/cryptography — internal lineage, recorded here so the audit
-trail is one file, not an external source either implements.

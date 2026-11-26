@@ -309,34 +309,31 @@ ab  &= z_2 B^2 + z_1 B + z_0,
 \end{equation}
 giving $T(n) = 3\,T(n/2) + O(n) = O(n^{\lg 3}) \approx O(n^{1.585})$.
 
-\paragraph{Toom--Cook 3 and 4.}
-Toom-3 engages from \code{TOOM3\_THRESHOLD\_LIMBS} (128 limbs) and Toom-4
-from \code{TOOM4\_THRESHOLD\_LIMBS} (4096 limbs).
+\paragraph{Toom--Cook.}
+Toom-3 engages from \code{TOOM3\_THRESHOLD\_LIMBS} (128 limbs).
 Split each operand into $k$ base-$B$ digits and read it as a polynomial of
 degree $k-1$; the product polynomial has degree $2k-2$ and is determined by
 its values at $2k-1$ points. Toom-3 evaluates at
 $\{0, 1, -1, 2, \infty\}$ --- five products of a third the size,
-$O(n^{\log_3 5}) \approx O(n^{1.465})$; Toom-4 at
+$O(n^{\log_3 5}) \approx O(n^{1.465})$. For comparison, Toom-4 evaluates at
 $\{0, 1, -1, 2, -2, 3, \infty\}$, seven points,
 $O(n^{\log_4 7}) \approx O(n^{1.404})$. Interpolation is exact: its
-divisions by small constants leave no remainder. Both kernels, and the NTT
-below, are balanced kernels: they accept a pair only while
+divisions by small constants leave no remainder. The implementation uses
+Toom-3 and the NTT below, with balanced operands: a pair is accepted only while
 $\text{long} \le \tfrac32 \cdot \text{short}$.
 
-\paragraph{Exact two-prime NTT.}
-At very large balanced sizes each limb is split into four base-$2^{16}$
-digits and the digit convolution is evaluated modulo two 31-bit NTT primes.
-Their product exceeds the asserted maximum coefficient through the supported
-$2^{26}$ transform length, so CRT recovery and the carry pass are exact; no
-floating-point rounding or probabilistic check is involved. Radix-2 stages
-run on scoped disjoint slices, use no more execution contexts than
-\code{available\_parallelism} reports, and fall back to one if detection
-fails. Admission is by the shorter operand's width and the worker count the
-transform will get: \code{NTT\_SERIAL\_THRESHOLD\_LIMBS} (131,072 limbs) on
-one context, \code{NTT\_TWO\_WORKER\_THRESHOLD\_LIMBS} (32,768) on two, and
-\code{NTT\_PARALLEL\_THRESHOLD\_LIMBS} (8,192) on four or more. A radix-2
-transform rounds the convolution up to a power of two, and that padding is
-not a reason to refuse: there is no gate on it.
+\paragraph{Exact three-prime NTT.}
+Each limb is a base-$2^{64}$ digit. The convolution is evaluated modulo
+three primes between $2^{60}$ and $2^{62}$. Their product exceeds $2^{183}$,
+so the coefficient bound $n(2^{64}-1)^2$ permits exact CRT recovery through
+transforms of $2^{55}$ values, subject to the platform's index width and
+available memory. An ordinary carry pass returns the result to limbs;
+no floating-point rounding or probabilistic check is involved. The forward
+transform uses decimation in frequency and the inverse decimation in time,
+so no spectrum permutation is required. Admission starts at 1,024 limbs
+for the shorter operand, independent of worker count. Parallel stages
+respect the caller's thread budget. The radix-2 transform rounds the
+convolution length up to a power of two.
 
 \paragraph{Unbalanced operands (from \code{UNBALANCED\_THRESHOLD\_LIMBS}, 256 limbs).}
 The balanced kernels all bound the length ratio of their operands. A

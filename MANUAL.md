@@ -196,13 +196,11 @@ added back — with no allocation per operation; a test counts the
 allocator's calls across a thousand such folds and requires zero.
 `mul` chooses its kernel by the shorter operand's limb count: schoolbook,
 Karatsuba from `KARATSUBA_THRESHOLD_LIMBS` (96 limbs, for `long < 2·short`),
-Toom-3 from `TOOM3_THRESHOLD_LIMBS` (128), Toom-4 from
-`TOOM4_THRESHOLD_LIMBS` (4096), and an exact number-theoretic transform from
-`NTT_SERIAL_THRESHOLD_LIMBS` (131,072) on one execution context,
-`NTT_TWO_WORKER_THRESHOLD_LIMBS` (32,768) with two, and
-`NTT_PARALLEL_THRESHOLD_LIMBS` (8,192) with four or more — Toom and the NTT
-for `long ≤ 1.5·short`, and no gate refuses a width for how the transform
-pads it. The NTT never uses more contexts than the machine reports. A
+Toom-3 from `TOOM3_THRESHOLD_LIMBS` (128), and an exact three-prime
+number-theoretic transform from `NTT_SERIAL_THRESHOLD_LIMBS` (1024),
+independent of the worker count. Toom and the NTT require
+`long ≤ 1.5·short`; power-of-two transform padding is not an admission gate.
+The NTT respects the caller's thread budget. A
 lopsided pair (`long ≥ 2·short`) whose shorter operand has at least
 `UNBALANCED_THRESHOLD_LIMBS` (256) limbs is cut into balanced blocks.
 `square` runs its own schoolbook kernel from `SQR_SCHOOLBOOK_MIN_LIMBS` (8

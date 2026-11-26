@@ -2162,7 +2162,7 @@ mod tests {
     /// takes back the charge it made for its list. Listed twice, the
     /// columns left at two passed the room sized by the columns, and the
     /// charge taken back was more than the charge made, an overflow where
-    /// overflow is checked (found by Codex, 2026-11-12).
+    /// overflow is checked.
     #[test]
     fn a_retirement_lists_a_column_once() {
         let rows: Vec<Vec<u32>> = vec![

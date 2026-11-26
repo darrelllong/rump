@@ -5,7 +5,7 @@ version = "0.4.0"
 edition = "2021"
 # `u64`/`usize::is_multiple_of` (used throughout) stabilized in 1.87.
 rust-version = "1.87"
-license = "BSD-2-Clause"
+license = "BSD-3-Clause"
 authors = ["Darrell Long"]
 description = "Multiprecision integer arithmetic implemented from the literature: Knuth Algorithm D division, a public Montgomery domain, Karatsuba, Toom-Cook, and exact NTT multiplication, number theory through Baillie-PSW and exact AKS, GF(2^m), polynomials over Z and F_p with factorization, and integral LLL."
 repository = "https://github.com/darrelllong/rump"

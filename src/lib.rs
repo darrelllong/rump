@@ -35,7 +35,7 @@
 #![cfg_attr(feature = "wipe", deny(unsafe_code))]
 #![deny(missing_docs)]
 
-// Public facades follow the API ownership recorded in NAMES.md.
+// Public modules group the arithmetic operations by domain.
 mod bigint;
 #[path = "gf2.rs"]
 mod gf2_impl;

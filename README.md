@@ -127,7 +127,7 @@ Generated rustdoc contains the declarations and their current contracts.
 Worked examples are also exercised in `tests/manual_examples.rs`. Changes
 to the manual and those tests must be kept in sync.
 
-[manual.tex](manual.tex) (built copy: `manual.pdf`) is the LaTeX reference
+[manual.tex](manual.tex) is the LaTeX reference
 manual — the same surface with the defining mathematics for each
 primitive; `scripts/check_manual_tex.sh` extracts its listings and
 executes them against the crate, and a rebuild is gated on that passing.
@@ -157,4 +157,4 @@ The repository and library are `rump`; the crates.io package is `rust-mp`
 
 ## License
 
-BSD-2-Clause.
+BSD-3-Clause.

@@ -508,6 +508,10 @@ read against that grouping:
 
 ## NTT and the ladder
 
+The comparisons below measure specific algorithm variants and hardware.
+Older variants are retained here as performance evidence, not as descriptions
+of every current kernel. The source and API manual describe the current code.
+
 rump's multiplication ladder is schoolbook, Karatsuba from 96 limbs, Toom-3
 from 128, and an exact number-theoretic transform from 1 024 limbs, the same
 at any number of threads. Squaring has its own schoolbook kernel from 8
@@ -525,9 +529,9 @@ with
 cargo test --release --lib <probe_name> -- --ignored --nocapture
 ```
 
-### The transform's crossover, and Toom-4's end
+### Transform and Toom crossovers
 
-2026-10-27, with the transform of limb digits ("Digits of a limb" below).
+Comparison using the limb-digit transform ("Digits of a limb" below).
 `ntt_crossover_timing` and `toom_crossover_timing`, one core, microseconds
 a product of two values of the width:
 
@@ -551,9 +555,8 @@ transform now, so the four-way kernel is gone.
 
 ### Polynomial products by substitution
 
-2026-10-27. The square root's polynomials — the product tree's and the
-lift's, four or five coefficients of millions of bits — were multiplied a
-coefficient pair at a time, `d²` products of the coefficients' width.
+For a polynomial with four or five coefficients of millions of bits,
+coefficient-pair multiplication takes `d²` products of the coefficients' width.
 Where those products are the transform's, the polynomial is packed into
 one integer, a coefficient a slot of whole limbs wide enough for a
 coefficient of the product, and one product of `d` slots replaces the
@@ -561,14 +564,13 @@ coefficient of the product, and one product of `d` slots replaces the
 under a quasi-linear kernel, with signed coefficients recovered from the
 slots' top bits. It is taken only where the packed operands would go to the
 transform on one thread, since under Karatsuba or schoolbook the larger
-operand costs more than the pairs. On RSA-155's roots, see bench/README.md
-in factoring.
+operand costs more than the pairs. The packed operands arise in the NFS algebraic square root.
 
 ### A stage's twiddles as a table
 
-Until 2026-10-15 each butterfly loop carried its twiddle as a running
-power, one multiplication depending on the last, and ran at that
-multiplication's latency a pair. Now a stage builds its powers once, a
+A running-power twiddle needs one multiplication depending on the last,
+so each pair pays that multiplication's latency. A stage can instead
+build its powers once, a
 table of at most 2^16 entries, and wider stages apply the table under
 each span's leading power. One multiplication of two 2^k-bit numbers,
 `rump mul` (the NTT from 2^24 bits; 2^22 is Toom-4):
@@ -589,8 +591,7 @@ instructions.
 
 ### No permutation, no call a block, no division a twiddle
 
-2026-10-16, measured with `ntt_phase_profile` at one worker. Four
-changes to the transform, each kept on its measurement:
+Four transform variants measured with `ntt_phase_profile` at one worker:
 
 - **The twiddles carry a quotient** (`Twiddle`, Shoup's trick: `⌊w·2⁶⁴/p⌋`
   beside `w`, a product by `w` reduced by one high multiplication and a
@@ -631,7 +632,7 @@ would halve the bytes and open four lanes to the vector unit.
 
 ### Residues in a word
 
-2026-10-16, after the entry above. The transform buffers hold `u32`: both
+In the two-prime variant the transform buffers hold `u32`: both
 primes are under `2³¹`, so a residue, a sum of two and a Shoup remainder
 under `2p` all fit a word, and `Twiddle` carries its quotient against
 `2³²`. Half the bytes through memory, and the compiler takes the
@@ -649,11 +650,11 @@ GMP 6.3.0 on a Cortex core: 0.060 s at 2^24 bits and 1.37 s at 2^28.
 
 ### Digits of a limb
 
-2026-10-27, after the entry above. The transform's digits were sixteen bits
+The sixteen-bit-digit variant uses sixteen-bit digits
 under two primes below 2^31, so that a coefficient of the convolution fit
 their product; a transform was four times as long as the operands in
 limbs, capped at 2^26 values, and past the cache it ran at memory's pace.
-The digits are now the limbs themselves, under three primes just under
+The limb-digit variant uses the limbs themselves, under three primes just under
 2^62 (`29·2^57 + 1`, `69·2^55 + 1`, `57·2^55 + 1`), whose product is above
 2^183 and holds `n·(2^64 − 1)²` for transforms to 2^55 values; a twiddle
 product is Shoup's, a product of two variables Barrett's on a 128-bit
@@ -683,9 +684,9 @@ M4 is now ahead from 2^26 bits and the EPYC stands at 1.6×.
 
 ## The square root by recursion
 
-2026-10-27. `BigUint::sqrt_rem` was Newton's iteration from a one-bit
-seed, a division at the full width for each of its `log₂ bits` steps:
-17.3 s for a 2^24-bit value on an M4 Pro core. It is now the recursion of
+Newton's iteration from a one-bit seed requires a full-width division
+for each of its `log₂ bits` steps: 17.3 s for a 2^24-bit value on an M4
+Pro core. `BigUint::sqrt_rem` uses the recursion of
 Brent and Zimmermann (*Modern Computer Arithmetic*, Algorithm 1.12,
 `SqrtRem`), the root of the top half of the value, a division of three
 quarters of the width by half, and a square of a quarter, at each level,
@@ -700,14 +701,13 @@ On the same core, one thread:
 | 2^30 | 4.1 s | | 27.8 s |
 
 The root costs some 6.7 multiplications of its width: each level's
-division builds its Newton reciprocal afresh. A reciprocal carried from
-the level below, refined, would take it toward three; not done. The
+division builds its Newton reciprocal afresh. The
 number field sieve's rational square root is such a root, of the product
 of a dependency's `G(a, b)`, a gigabit at RSA-155.
 
 ## The Hensel lift ends at its target
 
-2026-10-24. `HenselSquareRoot` reached its precisions by squaring,
+A Hensel lift with precisions chosen by squaring,
 `q^{2^j}`, so a lift asked for `B` bits ended on the first such power
 past `B`, up to twice as wide as asked, and its widest level, the dearest,
 was the one inflated. A step from `q^k` may go to any `q^{k'}` with
@@ -732,7 +732,7 @@ The exact check passed at the planned top in all four.
 
 ### The reductions, not the products
 
-2026-10-24, after the entry above. The top step of that lift, 12.6 →
+The top step of the lift with planned precisions, 12.6 →
 25.25 Mbit, took 23.4 s, and its products 0.8 s of it: the rest was
 reductions and divisions a coefficient at a time. At 12.6 Mbit on
 deepcore a product is 0.10–0.13 s, a Barrett reduction 0.20 s, and
@@ -836,7 +836,7 @@ them, gathering the ranges into blocks, 6.5. A pass waits for its slowest
 range, 3.9 ms where the mean is 1.1. The ranges' own time is 0.30 s an
 iteration, 5.3 ns a gather, which on 64 cores would be 4.7 ms.
 
-Two things tried there and not kept. Workers that watch their channels for
+Alternative worker schedules: watching the channels for
 two milliseconds before sleeping on them: 100 s, and 40 threads running, so
 it is not the waking that a pass waits for. One queue for the pool and four
 ranges a worker, for a worker that finishes early to take another: 133 s.
@@ -905,7 +905,7 @@ cores:
 cache holds and every pass writes anew. The machine makes 10 to 12 thousand
 million of them a second on 32 threads, on 64 and on 128.
 
-Tried there and not kept: workers that spin before they sleep, for 300 µs
+Workers that spin before they sleep, for 300 µs
 and for 1 ms, 11.6 and 11.5 ms an iteration. The last thread of a pass
 begins 0.7 ms in where it began 1.5, and the pass is as long.
 
@@ -941,7 +941,7 @@ for in full.
 With the block written in place and the lists read from one count, the
 two products of an iteration on RSA-120's matrix were 9.7 ms on twilight's
 128 threads, 27.0 on baase's twenty Cortex cores and 6.9 on an M4 Pro's
-twelve. What they were made of, on the compact lists tried and not kept:
+twelve. What they were made of, for the compact-list variant:
 
 | the two products | twilight, 128 | baase, 20 |
 |---|---:|---:|
@@ -1012,7 +1012,7 @@ smallest first-level data cache of the hosts measured, the EPYC's 32 KB.
 
 ## The filter at RSA-155
 
-2026-10-24. `filter_merge` on the harvest of RSA-155 (factoring's gather on
+Measurements of `filter_merge` on the harvest of RSA-155 (factoring's gather on
 deepcore, 2×EPYC 7702: 100 996 356 relations, 109 851 424 columns, to
 5 122 455 rows and 611 767 263 nonzeros), each step timed in a scratch
 copy. The matrix is the same matrix byte for byte at every stage below.
@@ -1026,7 +1026,7 @@ copy. The matrix is the same matrix byte for byte at every stage below.
 | `finish` | 41.7 s | 7.7 s |
 | all of it | 930.2 s | 674.4 s |
 
-What `Filter::new` and `finish` were, and what changed:
+The variants differ in allocation and representation:
 
 - `filter_merge` took the matrix by reference and copied its 101 million
   rows; it takes it by value.
@@ -1053,7 +1053,7 @@ thread's still.
 
 ### Pruning in rounds
 
-2026-10-24, after the entry above. Singleton pruning took a column at a
+With a work-list implementation, singleton pruning takes a column at a
 time from a work list, and its cost was the weights: every entry of every
 row it retires counts its column down, a reach into an array of 110
 million columns, some three thousand million of them one after another.
@@ -1079,14 +1079,14 @@ The same RSA-155 harvest and the same matrix byte for byte. The merge,
 
 ### The merge in passes
 
-2026-10-24, after the entry above. The merge took a column at a time from
+A queue-based merge takes a column at a time from
 a queue of fills, kept every column's list of rows exact as it went, and
 planned stale columns ahead in batches. On RSA-155, of its 471 s, adding
 merged rows to the lists of the columns they gained was 258: one and a
 half thousand million writes into lists that were nearly all of columns
 too heavy ever to be merged, and never read.
 
-It is now Bouillaguet and Zimmermann's (*Parallel structured Gaussian
+The pass-based variant uses Bouillaguet and Zimmermann's (*Parallel structured Gaussian
 elimination for the number field sieve*, Mathematical Cryptology 1
 (2021), 22–39, Algorithm 2): passes, each listing afresh the rows of the
 columns at or under the cap, a transpose counted, laid out and filled
@@ -1113,14 +1113,14 @@ its solve costs 0.45 % more.
 
 ## Thomé's recursion for the generator
 
-2026-10-25. Block Wiedemann's generator stage was Coppersmith's iteration
+Coppersmith's iteration computes block Wiedemann generators
 a term at a time, each step a product of every column with every term so
 far: quadratic in the sequence's length, and on one host. On RSA-155's
 matrix in four slices of 50 185 terms it took 16 714 s of a 59 133 s
 solve on four GB10s, with three hosts idle; a first pass at 40 148 terms
 that did not settle took 12 840 s more.
 
-It is now Thomé's recursion (*Subquadratic computation of vector
+The recursive variant uses Thomé's recursion (*Subquadratic computation of vector
 generating polynomials and improvement of the block Wiedemann algorithm*,
 J. Symbolic Comput. 33 (2002), 757–775; his habilitation, ch. 12,
 Algorithm 12.3): the `π` of `k` steps from the first half's `π_L`, the
@@ -1217,7 +1217,7 @@ makes the same, in 488 s. The sequence is 10 021 terms shorter a slice,
 
 ### The tables, a table at a time
 
-2026-11-11. A product's leaf looks a coefficient of `a` up in its tables,
+A product's leaf looks a coefficient of `a` up in its tables,
 256 entries a byte of its columns, once for each byte of each column of
 `b`. It went a column of `b` at a time, through every table. One
 coefficient's tables are `columns/8 · 256 · words` words: 1 MB at four
@@ -1268,11 +1268,11 @@ With the halves forced to begin later:
 |---|---:|---:|---:|---:|---:|
 | products and steps | 97.2 s | 92.1 s | 90.5 s | 92.8 s | 96.1 s |
 
-The model's crossover is within 7 per cent of the best here and is left.
+The model's crossover is within 7 per cent of the best measured here.
 A split that wrote its low and high products where they stand in the
 whole, and recombined in two passes where there are five with one vector
 aside where there are three, was 3 per cent quicker at sixteen slices and
-2 at eight, and is not kept; its test of a split at every length is.
+2 at eight; the implementation retains the five-pass form.
 
 ## What a read at random costs
 
