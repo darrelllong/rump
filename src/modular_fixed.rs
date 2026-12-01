@@ -23,6 +23,76 @@
 //! commoner mistake: passing a plain integer where Montgomery form is
 //! expected, or reading a Montgomery word back as a value. Neither compiles.
 
+// Newton iteration for the negative inverse modulo a machine word.
+// An odd word is its own inverse modulo 8; every step doubles the bits.
+macro_rules! negative_inverse {
+    ($name:ident, $word:ty) => {
+        #[inline]
+        pub(crate) fn $name(modulus: $word) -> $word {
+            debug_assert!(modulus & 1 == 1);
+            let mut inverse = modulus;
+            for _ in 0..(<$word>::BITS.ilog2() - 1) {
+                inverse =
+                    inverse.wrapping_mul((2 as $word).wrapping_sub(modulus.wrapping_mul(inverse)));
+            }
+            debug_assert_eq!(modulus.wrapping_mul(inverse), 1);
+            inverse.wrapping_neg()
+        }
+    };
+}
+negative_inverse!(neg_inverse_u64, u64);
+negative_inverse!(neg_inverse_u128, u128);
+
+/// Common residue operations, specialized at expansion to each word width.
+macro_rules! residue_operations {
+    ($domain:ident, $residue:ident, $word:ty) => {
+        impl $domain {
+            /// `a + b` in the domain.
+            #[inline]
+            #[must_use]
+            pub fn add(&self, a: $residue, b: $residue) -> $residue {
+                let (sum, overflow) = a.0.overflowing_add(b.0);
+                $residue(if overflow || sum >= self.modulus {
+                    sum.wrapping_sub(self.modulus)
+                } else {
+                    sum
+                })
+            }
+
+            /// `a − b` in the domain.
+            #[inline]
+            #[must_use]
+            pub fn sub(&self, a: $residue, b: $residue) -> $residue {
+                let (diff, borrow) = a.0.overflowing_sub(b.0);
+                $residue(if borrow {
+                    diff.wrapping_add(self.modulus)
+                } else {
+                    diff
+                })
+            }
+
+            /// `base^exponent` in the domain, by binary square-and-multiply.
+            ///
+            /// Not constant-time, like everything here: the exponent is assumed
+            /// public.
+            #[must_use]
+            pub fn pow(&self, base: $residue, exponent: $word) -> $residue {
+                let mut result = self.one();
+                let mut square = base;
+                let mut remaining = exponent;
+                while remaining != 0 {
+                    if remaining & 1 == 1 {
+                        result = self.mul(result, square);
+                    }
+                    square = self.square(square);
+                    remaining >>= 1;
+                }
+                result
+            }
+        }
+    };
+}
+
 /// Montgomery arithmetic modulo an odd `u64`.
 ///
 /// Construction rejects even and trivial moduli; everything after
@@ -49,13 +119,7 @@ impl Montgomery64 {
         if modulus <= 1 || modulus & 1 == 0 {
             return None;
         }
-        // Newton in the 2-adics: from a seed correct to 3 bits, each step
-        // doubles the correct bits, so five steps clear 64.
-        let mut inverse = modulus; // correct mod 2³ for odd modulus
-        for _ in 0..5 {
-            inverse = inverse.wrapping_mul(2u64.wrapping_sub(modulus.wrapping_mul(inverse)));
-        }
-        debug_assert_eq!(modulus.wrapping_mul(inverse), 1);
+        let neg_inverse = neg_inverse_u64(modulus);
         // 2⁶⁴ mod modulus. The sum stays below modulus: an odd modulus above
         // one does not divide 2⁶⁴.
         let one = (u64::MAX % modulus) + 1;
@@ -63,7 +127,7 @@ impl Montgomery64 {
         let r_squared = ((u128::from(one) * u128::from(one)) % u128::from(modulus)) as u64;
         Some(Self {
             modulus,
-            neg_inverse: inverse.wrapping_neg(),
+            neg_inverse,
             r_squared,
             one,
         })
@@ -148,49 +212,6 @@ impl Montgomery64 {
     pub fn mul_plain(&self, plain: u64, b: Residue64) -> u64 {
         self.redc(u128::from(plain) * u128::from(b.0))
     }
-
-    /// `a + b` in the domain.
-    #[inline]
-    #[must_use]
-    pub fn add(&self, a: Residue64, b: Residue64) -> Residue64 {
-        let (sum, overflow) = a.0.overflowing_add(b.0);
-        Residue64(if overflow || sum >= self.modulus {
-            sum.wrapping_sub(self.modulus)
-        } else {
-            sum
-        })
-    }
-
-    /// `a − b` in the domain.
-    #[inline]
-    #[must_use]
-    pub fn sub(&self, a: Residue64, b: Residue64) -> Residue64 {
-        let (diff, borrow) = a.0.overflowing_sub(b.0);
-        Residue64(if borrow {
-            diff.wrapping_add(self.modulus)
-        } else {
-            diff
-        })
-    }
-
-    /// `base^exponent` in the domain, by binary square-and-multiply.
-    ///
-    /// Not constant-time, like everything here: the exponent is assumed
-    /// public.
-    #[must_use]
-    pub fn pow(&self, base: Residue64, exponent: u64) -> Residue64 {
-        let mut result = self.one();
-        let mut square = base;
-        let mut remaining = exponent;
-        while remaining != 0 {
-            if remaining & 1 == 1 {
-                result = self.mul(result, square);
-            }
-            square = self.square(square);
-            remaining >>= 1;
-        }
-        result
-    }
 }
 
 /// Montgomery arithmetic modulo an odd `u128`.
@@ -236,12 +257,7 @@ impl Montgomery128 {
         if modulus <= 1 || modulus & 1 == 0 {
             return None;
         }
-        // Newton in the 2-adics again; six steps clear 128 bits.
-        let mut inverse = modulus;
-        for _ in 0..6 {
-            inverse = inverse.wrapping_mul(2u128.wrapping_sub(modulus.wrapping_mul(inverse)));
-        }
-        debug_assert_eq!(modulus.wrapping_mul(inverse), 1);
+        let neg_inverse = neg_inverse_u128(modulus);
         // 2¹²⁸ mod modulus, below modulus for the same reason.
         let one = (u128::MAX % modulus) + 1;
         // 2²⁵⁶ mod modulus: square 2¹²⁸ mod modulus with the wide product
@@ -264,7 +280,7 @@ impl Montgomery128 {
         };
         Some(Self {
             modulus,
-            neg_inverse: inverse.wrapping_neg(),
+            neg_inverse,
             r_squared,
             one,
         })
@@ -337,46 +353,6 @@ impl Montgomery128 {
     #[must_use]
     pub fn square(&self, a: Residue128) -> Residue128 {
         self.mul(a, a)
-    }
-
-    /// `a + b` in the domain.
-    #[inline]
-    #[must_use]
-    pub fn add(&self, a: Residue128, b: Residue128) -> Residue128 {
-        let (sum, overflow) = a.0.overflowing_add(b.0);
-        Residue128(if overflow || sum >= self.modulus {
-            sum.wrapping_sub(self.modulus)
-        } else {
-            sum
-        })
-    }
-
-    /// `a − b` in the domain.
-    #[inline]
-    #[must_use]
-    pub fn sub(&self, a: Residue128, b: Residue128) -> Residue128 {
-        let (diff, borrow) = a.0.overflowing_sub(b.0);
-        Residue128(if borrow {
-            diff.wrapping_add(self.modulus)
-        } else {
-            diff
-        })
-    }
-
-    /// `base^exponent` in the domain, by binary square-and-multiply.
-    #[must_use]
-    pub fn pow(&self, base: Residue128, exponent: u128) -> Residue128 {
-        let mut result = self.one();
-        let mut square = base;
-        let mut remaining = exponent;
-        while remaining != 0 {
-            if remaining & 1 == 1 {
-                result = self.mul(result, square);
-            }
-            square = self.square(square);
-            remaining >>= 1;
-        }
-        result
     }
 }
 
@@ -992,3 +968,6 @@ mod primality_tests {
         assert!(!is_prime_u64(3_215_031_751)); // psp to bases 2,3,5,7
     }
 }
+
+residue_operations!(Montgomery64, Residue64, u64);
+residue_operations!(Montgomery128, Residue128, u128);

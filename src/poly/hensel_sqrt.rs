@@ -600,16 +600,7 @@ impl<'a> HenselSquareRoot<'a> {
 
         // c = e · u mod (f, q^{k'−k}), then β ← β − q^k · c mod q^{k'}.
         let correction = self.reduce_by_f(&self.multiply(&error, &self.inverse));
-        let rise = next.rise.as_ref().unwrap_or(&previous.ring);
-        let pairs: Vec<(&BigUint, &BigInt)> = self.root.iter().zip(&correction).collect();
-        let root = self.per_coefficient(&pairs, |&(b, c)| {
-            let step = previous.ring.modulus.mul(&rise.reduce_signed(c));
-            if *b >= step {
-                b.sub(&step)
-            } else {
-                b.add(&next.ring.modulus).sub(&step)
-            }
-        });
+        let root = self.apply_correction(&self.root, &correction, previous, next);
         self.root = root;
         self.level += 1;
     }
@@ -646,18 +637,29 @@ impl<'a> HenselSquareRoot<'a> {
             quotient
         });
         let correction = self.reduce_by_f(&self.multiply(&error, &self.inverse));
-        let rise = full.rise.as_ref().unwrap_or(&half.ring);
-        let pairs: Vec<(&BigUint, &BigInt)> = self.inverse.iter().zip(&correction).collect();
-        let inverse = self.per_coefficient(&pairs, |&(u, c)| {
-            let step = half.ring.modulus.mul(&rise.reduce_signed(c));
-            if *u >= step {
-                u.sub(&step)
-            } else {
-                u.add(&full.ring.modulus).sub(&step)
-            }
-        });
+        let inverse = self.apply_correction(&self.inverse, &correction, half, full);
         self.inverse = inverse;
         self.inverse_level = self.level;
+    }
+
+    /// Apply the half-width Newton correction at the requested precision.
+    fn apply_correction(
+        &self,
+        values: &[BigUint],
+        correction: &[BigInt],
+        previous: &Level,
+        next: &Level,
+    ) -> Vec<BigUint> {
+        let rise = next.rise.as_ref().unwrap_or(&previous.ring);
+        let pairs: Vec<(&BigUint, &BigInt)> = values.iter().zip(correction).collect();
+        self.per_coefficient(&pairs, |&(b, c)| {
+            let step = previous.ring.modulus.mul(&rise.reduce_signed(c));
+            if *b >= step {
+                b.sub(&step)
+            } else {
+                b.add(&next.ring.modulus).sub(&step)
+            }
+        })
     }
 
     /// `convolution` reduced by `f` over `ℤ`, padded to `deg f` signed

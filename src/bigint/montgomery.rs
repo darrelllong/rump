@@ -552,7 +552,7 @@ impl MontgomeryContext {
             return Err(ModulusError::Even);
         }
 
-        let n0_inv = montgomery_n0_inv(modulus.limbs[0]);
+        let n0_inv = crate::modular_fixed::neg_inverse_u64(modulus.limbs[0]);
 
         // With `w` limbs, Montgomery arithmetic uses `R = 2^(64w)`. `R^2 mod
         // n` is the standard conversion factor for entering the Montgomery
@@ -945,21 +945,4 @@ impl MontgomeryContext {
         let base_mont = self.encode_with_workspace(base, &mut workspace);
         self.pow_encoded_with_workspace(&base_mont, exponent, &mut workspace)
     }
-}
-
-/// Compute `-n0^-1 mod 2^64`, the reduction coefficient REDC multiplies by
-/// each round (Dussé & Kaliski, *A Cryptographic Library for the Motorola
-/// DSP56000*, EUROCRYPT '90, where the word-level variant of Montgomery
-/// reduction was introduced).
-fn montgomery_n0_inv(n0: u64) -> u64 {
-    debug_assert!(n0 & 1 == 1, "Montgomery path requires an odd modulus");
-    // Newton/Hensel iteration in Z_(2^64): `inv = 1` inverts `n0` modulo 2
-    // (both are odd), and each step doubles the correct low bits —
-    // 1, 2, 4, 8, 16, 32, 64 — so six steps reach the full word. Montgomery
-    // reduction wants the negation.
-    let mut inv = 1u64;
-    for _ in 0..6 {
-        inv = inv.wrapping_mul(2u64.wrapping_sub(n0.wrapping_mul(inv)));
-    }
-    inv.wrapping_neg()
 }

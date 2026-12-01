@@ -364,10 +364,9 @@ fn monic_gcd(
     }
 }
 
-/// The remainder of one monic polynomial by another of no greater degree,
-/// both without their leading ones; the remainder is whole and may end in
-/// zeros.
-fn remainder_by_monic(
+/// Monic long division, retaining the remainder below divisor.len() and
+/// the quotient above it, including the quotient's leading one.
+fn divide_monic(
     field: &Montgomery64,
     dividend: &[Residue64],
     divisor: &[Residue64],
@@ -382,7 +381,19 @@ fn remainder_by_monic(
             work[place] = field.sub(work[place], field.mul(leading, coefficient));
         }
     }
-    work.truncate(degree);
+    work
+}
+
+/// The remainder of one monic polynomial by another of no greater degree,
+/// both without their leading ones; the remainder is whole and may end in
+/// zeros.
+fn remainder_by_monic(
+    field: &Montgomery64,
+    dividend: &[Residue64],
+    divisor: &[Residue64],
+) -> Vec<Residue64> {
+    let mut work = divide_monic(field, dividend, divisor);
+    work.truncate(divisor.len());
     work
 }
 
@@ -393,20 +404,11 @@ fn quotient_by_monic(
     dividend: &[Residue64],
     divisor: &[Residue64],
 ) -> Vec<Residue64> {
-    let mut work = dividend.to_vec();
-    work.push(field.one());
-    let degree = divisor.len();
-    for top in (degree..work.len()).rev() {
-        let leading = work[top];
-        for (j, &coefficient) in divisor.iter().enumerate() {
-            let place = top - degree + j;
-            work[place] = field.sub(work[place], field.mul(leading, coefficient));
-        }
-    }
+    let mut work = divide_monic(field, dividend, divisor);
     // The quotient's coefficients are the leading terms the division
     // cleared: they stand where it left them, above the remainder, and the
     // highest of them is the quotient's leading one.
-    work.drain(..degree);
+    work.drain(..divisor.len());
     work.pop();
     work
 }
